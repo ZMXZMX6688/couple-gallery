@@ -2,15 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from backend.config import get_upload_dir
-from backend.database import init_db, insert_photo, list_photos
-from backend.storage import (
-    build_safe_filename,
-    delete_file_quietly,
-    ensure_upload_dir,
-    save_upload_bytes,
-)
-from pydantic import BaseModel, Field
-
+from pydantic import BaseModel, Field, field_validator
 from backend.database import (
     delete_photo,
     get_photo,
@@ -20,7 +12,6 @@ from backend.database import (
     list_comments,
     list_photos,
 )
-from backend.config import get_upload_dir
 from backend.storage import (
     build_safe_filename,
     delete_file_quietly,
@@ -31,20 +22,27 @@ from backend.storage import (
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    ensure_upload_dir()
+async def lifespan(app: FastAPI):
+    upload_dir = ensure_upload_dir()
     init_db()
+    app.mount("/uploads", StaticFiles(directory=str(upload_dir)), name="uploads")
     yield
 
 
-app = FastAPI(title="Couple Gallery API", lifespan=lifespan)
+app = FastAPI(lifespan=lifespan)
 
-ensure_upload_dir()
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 class CommentCreate(BaseModel):
     author: str = Field(..., min_length=1, max_length=50)
     content: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("author", "content")
+    @classmethod
+    def strip_and_reject_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Cannot be blank")
+        return cleaned
 
 
 @app.delete("/api/photos/{photo_id}", status_code=204)
@@ -68,14 +66,14 @@ def create_comment(photo_id: int, payload: CommentCreate) -> dict:
 
     comment_id = insert_comment(
         photo_id=photo_id,
-        author=payload.author.strip(),
-        content=payload.content.strip(),
+        author=payload.author,
+        content=payload.content,
     )
     return {
         "id": comment_id,
         "photo_id": photo_id,
-        "author": payload.author.strip(),
-        "content": payload.content.strip(),
+        "author": payload.author,
+        "content": payload.content,
     }
 
 
