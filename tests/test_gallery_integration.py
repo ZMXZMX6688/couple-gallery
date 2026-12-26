@@ -143,3 +143,34 @@ def test_concurrent_comment_writes_and_delete(client):
     t2.join()
 
     assert sorted(del_codes) == [204, 404]
+
+def test_blank_comment_rejected_with_422(client):
+    # 先上传一张测试图拿到 photo_id（如果已有现成 helper，直接复用即可）
+    files = {"file": ("sample.jpg", b"\xff\xd8\xff\xe0test-jpeg", "image/jpeg")}
+    upload_res = client.post("/api/photos", data={"title": "test"}, files=files)
+    assert upload_res.status_code == 201
+    photo_id = upload_res.json()["id"]
+
+    # 纯空白 / 换行 / 制表符应返回 422
+    for blank in ["", "   ", "\n\t  "]:
+        res = client.post(
+            f"/api/photos/{photo_id}/comments",
+            json={"author": blank, "content": "valid content"},
+        )
+        assert res.status_code == 422
+
+        res = client.post(
+            f"/api/photos/{photo_id}/comments",
+            json={"author": "Alice", "content": blank},
+        )
+        assert res.status_code == 422
+
+    # 带前后空格的合法评论应被规范化保存
+    ok_res = client.post(
+        f"/api/photos/{photo_id}/comments",
+        json={"author": "  Alice  ", "content": "  nice shot  "},
+    )
+    assert ok_res.status_code == 201
+    body = ok_res.json()
+    assert body["author"] == "Alice"
+    assert body["content"] == "nice shot"
