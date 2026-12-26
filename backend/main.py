@@ -20,13 +20,14 @@ from backend.database import (
     list_comments,
     list_photos,
 )
+from backend.config import get_upload_dir
 from backend.storage import (
-    UPLOAD_DIR,
     build_safe_filename,
     delete_file_quietly,
     ensure_upload_dir,
     save_upload_bytes,
 )
+
 
 
 @asynccontextmanager

@@ -2,8 +2,7 @@ from pathlib import Path
 import uuid
 from backend.config import get_upload_dir
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-UPLOAD_DIR = BASE_DIR / "uploads"
+
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -28,14 +27,15 @@ def save_upload_bytes(data: bytes, filename: str) -> Path:
     if len(data) > MAX_FILE_BYTES:
         raise ValueError("File exceeds size limit")
 
-    ensure_upload_dir()
-    target = (UPLOAD_DIR / filename).resolve()
-    # 防路径穿越：确保最终落盘路径仍在 UPLOAD_DIR 之内
-    if UPLOAD_DIR.resolve() not in target.parents:
+    upload_dir = ensure_upload_dir().resolve()
+    target = (upload_dir / filename).resolve()
+    # 防路径穿越：确保最终落盘路径仍在当前上传目录之内
+    if upload_dir not in target.parents:
         raise ValueError("Invalid target path")
 
     target.write_bytes(data)
     return target
+
 
 
 
