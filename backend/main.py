@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
-
+from backend.config import get_upload_dir
 from backend.database import init_db, insert_photo, list_photos
 from backend.storage import (
     build_safe_filename,
@@ -56,9 +56,8 @@ def remove_photo(photo_id: int) -> None:
     if not deleted:
         raise HTTPException(status_code=404, detail="Photo not found")
 
-    target = (UPLOAD_DIR / photo["filename"]).resolve()
-    if UPLOAD_DIR.resolve() in target.parents:
-        delete_file_quietly(target)
+    target = get_upload_dir() / photo["filename"]
+    delete_file_quietly(target)
 
 
 @app.post("/api/photos/{photo_id}/comments", status_code=201)

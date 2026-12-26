@@ -1,5 +1,6 @@
 from pathlib import Path
 import uuid
+from backend.config import get_upload_dir
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -8,8 +9,10 @@ ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
-def ensure_upload_dir() -> None:
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+def ensure_upload_dir() -> Path:
+    upload_dir = get_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    return upload_dir
 
 
 def build_safe_filename(original_name: str) -> str:
@@ -35,8 +38,9 @@ def save_upload_bytes(data: bytes, filename: str) -> Path:
     return target
 
 
-def delete_file_quietly(path: Path) -> None:
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        pass
+
+def delete_file_quietly(target: Path) -> None:
+    upload_dir = get_upload_dir().resolve()
+    resolved = target.resolve()
+    if upload_dir in resolved.parents and resolved.is_file():
+        resolved.unlink(missing_ok=True)
